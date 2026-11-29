@@ -265,8 +265,19 @@ class OneSignalService
      */
     public function send(array $payload): array
     {
-        $apiKey = $this->getRestApiKey();
-        $authHeader = str_starts_with(trim($apiKey), 'Basic ') ? trim($apiKey) : 'Basic ' . trim($apiKey);
+        $appId = trim((string) ($payload['app_id'] ?? $this->getAppId()));
+        $apiKey = trim($this->getRestApiKey());
+        if ($appId === '' || $apiKey === '') {
+            return [
+                'success' => false,
+                'id' => null,
+                'recipients' => 0,
+                'error' => 'OneSignal credentials not configured.',
+                'raw' => null,
+            ];
+        }
+
+        $authHeader = str_starts_with($apiKey, 'Basic ') ? $apiKey : 'Basic ' . $apiKey;
 
         try {
             $response = Http::withHeaders([

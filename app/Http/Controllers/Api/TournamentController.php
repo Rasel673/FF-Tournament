@@ -16,9 +16,10 @@ class TournamentController extends Controller
     {
         $userId = $request->user()?->id;
 
+        $orderSql = "CASE status WHEN 'active' THEN 0 WHEN 'upcoming' THEN 1 ELSE 2 END ASC, start_time DESC";
         $query = $userId
-            ? Tournament::withUserState($userId)->with('category')->orderByDesc('start_time')
-            : Tournament::withCount('registrations')->with('category')->orderByDesc('start_time');
+            ? Tournament::withUserState($userId)->with(['category', 'results.user'])->orderByRaw($orderSql)
+            : Tournament::withCount('registrations')->with(['category', 'results.user'])->orderByRaw($orderSql);
 
         if (in_array($request->status, ['active', 'upcoming', 'completed'], true)) {
             $query->where('status', $request->status);

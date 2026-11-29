@@ -86,6 +86,6 @@ class User extends Authenticatable
             return $this->avatar;
         }
 
-        return asset('public/uploads/'.$this->avatar);
+        return asset('uploads/' . ltrim($this->avatar, '/'));
     }
 }

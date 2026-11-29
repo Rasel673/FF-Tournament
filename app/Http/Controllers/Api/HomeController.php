@@ -37,6 +37,20 @@ class HomeController extends Controller
             ->orderBy('id')
             ->get();
 
+        $iconSetting = Setting::get('featured_game_icon');
+        $bannerSetting = Setting::get('featured_game_banner');
+        $tutorialSetting = Setting::get('default_tutorial_image');
+
+        $resolveSettingUrl = static function (?string $path): ?string {
+            if (! $path) {
+                return null;
+            }
+            if (filter_var($path, FILTER_VALIDATE_URL)) {
+                return $path;
+            }
+            return asset('uploads/' . ltrim($path, '/'));
+        };
+
         return response()->json([
             'data' => [
                 'user' => new UserResource($user),
@@ -53,6 +67,9 @@ class HomeController extends Controller
                 'featured_game' => [
                     'title' => 'Free Fire Matches',
                     'subtitle' => 'JOIN THE BATTLE',
+                    'icon_url' => $resolveSettingUrl($iconSetting),
+                    'image_url' => $resolveSettingUrl($bannerSetting),
+                    'tutorial_image_url' => $resolveSettingUrl($tutorialSetting),
                 ],
                 'categories' => CategoryResource::collection($categories),
                 'tournaments' => TournamentResource::collection($tournaments),

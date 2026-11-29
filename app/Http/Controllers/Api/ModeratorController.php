@@ -12,6 +12,7 @@ use App\Models\Setting;
 use App\Models\Tournament;
 use App\Models\User;
 use App\Services\OneSignalService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -105,7 +106,8 @@ class ModeratorController extends Controller
     {
         $user = $request->user();
 
-        $query = Tournament::with(['category'])->withCount('registrations');
+        $query = Tournament::with(['category', 'registrations.user', 'results.user'])
+            ->withCount('registrations');
 
         if (! $user->is_admin) {
             $query->where('moderator_id', $user->id);
@@ -115,7 +117,10 @@ class ModeratorController extends Controller
             $query->where('status', $request->status);
         }
 
-        $tournaments = $query->latest('start_time')->paginate(15);
+        $tournaments = $query
+            ->orderByRaw("CASE status WHEN 'active' THEN 0 WHEN 'upcoming' THEN 1 WHEN 'pending_approval' THEN 2 WHEN 'completed' THEN 3 ELSE 4 END ASC")
+            ->latest('start_time')
+            ->paginate(30);
 
         return response()->json([
             'success' => true,
@@ -155,6 +160,7 @@ class ModeratorController extends Controller
 
         $tournament = Tournament::create([
             ...$data,
+            'start_time' => Carbon::parse($data['start_time'])->utc(),
             'type' => $data['type'] ?? 'Solo',
             'per_kill' => $data['per_kill'] ?? 0,
             'status' => 'upcoming',
@@ -182,6 +188,8 @@ class ModeratorController extends Controller
         if (! $user->is_admin && $tournament->moderator_id !== $user->id) {
             abort(403, 'You are not assigned to moderate this tournament.');
         }
+
+        abort_if($tournament->status === 'completed', 422, 'Cannot update room details for a completed tournament.');
 
         $data = $request->validate([
             'room_id' => 'required|string|max:50',
@@ -237,29 +245,78 @@ class ModeratorController extends Controller
 
         $request->validate([
             'results' => 'required|array|min:1',
-            'results.*.user_id' => 'required|exists:users,id',
+            'results.*.user_id' => 'nullable|integer|exists:users,id',
+            'results.*.player_uid' => 'nullable|string|max:50',
+            'results.*.uid' => 'nullable|string|max:50',
+            'results.*.player_name' => 'nullable|string|max:120',
             'results.*.position' => 'nullable|integer|min:1',
             'results.*.kills' => 'nullable|integer|min:0',
             'results.*.prize' => 'nullable|integer|min:0',
             'result_note' => 'nullable|string|max:1000',
         ]);
 
-        $joinedIds = $tournament->registrations()->pluck('user_id')->all();
+        $registrations = $tournament->registrations()->with('user')->get();
+        $joinedIds = $registrations->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+        $uidToUserId = [];
+        $nameToUserId = [];
+        foreach ($registrations as $reg) {
+            $u = $reg->user;
+            if (! $u) {
+                continue;
+            }
+            if (! empty($u->uid)) {
+                $uidToUserId[strtolower(trim((string) $u->uid))] = (int) $u->id;
+            }
+            if (! empty($u->name)) {
+                $key = strtolower(trim((string) $u->name));
+                $nameToUserId[$key] = array_key_exists($key, $nameToUserId) ? null : (int) $u->id;
+            }
+        }
 
-        DB::transaction(function () use ($request, $tournament, $joinedIds) {
-            foreach ($request->input('results') as $row) {
-                $userId = (int) $row['user_id'];
-                if (! in_array($userId, $joinedIds, true)) {
-                    continue;
+        $resolvedRows = [];
+        foreach ($request->input('results') as $idx => $row) {
+            $userId = isset($row['user_id']) && $row['user_id'] !== null && $row['user_id'] !== ''
+                ? (int) $row['user_id']
+                : null;
+
+            if ($userId === null) {
+                $rawUid = strtolower(trim((string) ($row['player_uid'] ?? $row['uid'] ?? '')));
+                if ($rawUid !== '' && isset($uidToUserId[$rawUid])) {
+                    $userId = $uidToUserId[$rawUid];
                 }
+            }
 
-                $kills = (int) ($row['kills'] ?? 0);
-                $totalPrize = ($kills * $tournament->per_kill) + (int) ($row['prize'] ?? 0);
+            if ($userId === null) {
+                $rawName = strtolower(trim((string) ($row['player_name'] ?? '')));
+                if ($rawName !== '' && ! empty($nameToUserId[$rawName])) {
+                    $userId = $nameToUserId[$rawName];
+                }
+            }
+
+            if ($userId === null || ! in_array($userId, $joinedIds, true)) {
+                $label = $row['player_name'] ?? $row['player_uid'] ?? $row['uid'] ?? ('Row #' . ($idx + 1));
+                abort(422, "Player \"{$label}\" is not registered in this tournament.");
+            }
+
+            $resolvedRows[] = [
+                'user_id' => $userId,
+                'position' => $row['position'] ?? null,
+                'kills' => (int) ($row['kills'] ?? 0),
+                'prize' => (int) ($row['prize'] ?? 0),
+            ];
+        }
+
+        abort_if(empty($resolvedRows), 422, 'At least one registered player result is required.');
+
+        DB::transaction(function () use ($request, $tournament, $resolvedRows) {
+            foreach ($resolvedRows as $row) {
+                $kills = $row['kills'];
+                $totalPrize = ($kills * $tournament->per_kill) + $row['prize'];
 
                 Result::updateOrCreate(
-                    ['tournament_id' => $tournament->id, 'user_id' => $userId],
+                    ['tournament_id' => $tournament->id, 'user_id' => $row['user_id']],
                     [
-                        'position' => $row['position'] ?? null,
+                        'position' => $row['position'],
                         'kills' => $kills,
                         'prize' => $totalPrize,
                     ]
@@ -420,10 +477,18 @@ class ModeratorController extends Controller
             ->where('status', 'approved')
             ->sum('amount');
 
+        $modBalance = (int) ($user->moderator_balance ?? 0);
+        $walletBalance = (int) ($user->balance ?? 0);
+        $withdrawableBalance = max(0, min($modBalance, $walletBalance));
+        $minWithdraw = (int) Setting::get('min_withdraw', 50);
+
         return response()->json([
             'success' => true,
             'data' => [
-                'moderator_balance' => (int) ($user->moderator_balance ?? 0),
+                'moderator_balance' => $modBalance,
+                'wallet_balance' => $walletBalance,
+                'withdrawable_balance' => $withdrawableBalance,
+                'min_withdraw' => $minWithdraw,
                 'total_commission_earned' => $totalEarned,
                 'completed_tournaments_count' => $completedTournaments,
                 'recent_commissions' => TransactionResource::collection($recentCommissions),
@@ -446,10 +511,16 @@ class ModeratorController extends Controller
                 $request->merge(['method' => $pm->name]);
             }
         } elseif (is_string($methodInput) && ! empty($methodInput)) {
-            $pm = PaymentMethod::where('name', $methodInput)->first();
+            $pm = PaymentMethod::where('name', $methodInput)->first()
+                ?? PaymentMethod::whereRaw('LOWER(name) = ?', [strtolower($methodInput)])->first();
             if ($pm) {
                 $request->merge(['method' => $pm->name]);
             }
+        }
+
+        $accountInput = $request->input('account_number') ?? $request->input('receiver_number') ?? $request->input('sender_number');
+        if (! empty($accountInput)) {
+            $request->merge(['account_number' => (string) $accountInput]);
         }
 
         $minWithdraw = (int) Setting::get('min_withdraw', 50);
@@ -460,14 +531,15 @@ class ModeratorController extends Controller
             'account_number' => 'required|string|max:30',
         ]);
 
-        abort_if(
-            $user->balance < $data['amount'],
-            422,
-            "Insufficient balance. Your balance is {$user->balance} BDT."
-        );
-
         $transaction = DB::transaction(function () use ($user, $data) {
-            $lockedUser = User::lockForUpdate()->find($user->id);
+            $lockedUser = User::lockForUpdate()->findOrFail($user->id);
+
+            abort_if(
+                $lockedUser->balance < $data['amount'],
+                422,
+                "Insufficient wallet balance. Your withdrawable wallet balance is {$lockedUser->balance} BDT."
+            );
+
             $lockedUser->decrement('balance', $data['amount']);
 
             if ($lockedUser->moderator_balance >= $data['amount']) {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BannerResource;
 use App\Models\Banner;
+use App\Models\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,9 +21,26 @@ class BannerController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $resolveUrl = static function (?string $path): ?string {
+            if (! $path) {
+                return null;
+            }
+            if (filter_var($path, FILTER_VALIDATE_URL)) {
+                return $path;
+            }
+            return asset('uploads/' . ltrim($path, '/'));
+        };
+
         return response()->json([
             'success' => true,
             'data' => BannerResource::collection($banners),
+            'featured_game' => [
+                'title' => 'Free Fire Matches',
+                'subtitle' => 'JOIN THE BATTLE',
+                'icon_url' => $resolveUrl(Setting::get('featured_game_icon')),
+                'image_url' => $resolveUrl(Setting::get('featured_game_banner')),
+                'tutorial_image_url' => $resolveUrl(Setting::get('default_tutorial_image')),
+            ],
         ]);
     }
 

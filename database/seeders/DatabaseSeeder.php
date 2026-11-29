@@ -105,5 +105,7 @@ class DatabaseSeeder extends Seeder
                 'status' => 'completed',
             ]);
         }
+
+        $this->call(ImageSeeder::class);
     }
 }

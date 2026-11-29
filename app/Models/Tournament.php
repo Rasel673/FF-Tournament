@@ -14,6 +14,9 @@ class Tournament extends Model
         'category_id',
         'moderator_id',
         'title',
+        'image_path',
+        'banner_image_path',
+        'tutorial_image_path',
         'map',
         'type',
         'entry_fee',
@@ -84,17 +87,40 @@ class Tournament extends Model
             ->withExists(['registrations as is_joined' => fn ($q) => $q->where('user_id', $userId)]);
     }
 
-    public function getProofImageUrlAttribute(): ?string
+    protected function resolveUploadUrl(?string $path): ?string
     {
-        if (! $this->proof_image) {
+        if (! $path) {
             return null;
         }
 
-        if (str_starts_with($this->proof_image, 'http://') || str_starts_with($this->proof_image, 'https://')) {
-            return $this->proof_image;
+        if (filter_var($path, FILTER_VALIDATE_URL)) {
+            return $path;
         }
 
-        return asset('public/uploads/'.$this->proof_image);
+        return asset('uploads/' . ltrim($path, '/'));
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return $this->resolveUploadUrl($this->image_path) ?? $this->category?->image_url;
+    }
+
+    public function getBannerImageUrlAttribute(): ?string
+    {
+        return $this->resolveUploadUrl($this->banner_image_path)
+            ?? $this->resolveUploadUrl($this->image_path)
+            ?? $this->category?->image_url;
+    }
+
+    public function getTutorialImageUrlAttribute(): ?string
+    {
+        return $this->resolveUploadUrl($this->tutorial_image_path)
+            ?? $this->banner_image_url;
+    }
+
+    public function getProofImageUrlAttribute(): ?string
+    {
+        return $this->resolveUploadUrl($this->proof_image);
     }
 
     public function getFormattedStartsInAttribute(): array
@@ -117,23 +143,55 @@ class Tournament extends Model
         ];
     }
 
-    public function getRulesListAttribute(): array
+    /**
+     * Split multi-line rules text into clean non-empty lines.
+     */
+    public static function parseRulesLines(string|array|null $raw): array
     {
-        if (! empty($this->rules)) {
-            if (is_array($this->rules)) {
-                return $this->rules;
-            }
-            $lines = array_values(array_filter(array_map('trim', explode("\n", $this->rules))));
-            if (! empty($lines)) {
-                return $lines;
-            }
+        if (empty($raw)) {
+            return [];
         }
 
-        return [
-            'ম্যাচে জয়েন করার সময় আপনার গেম আইডি ভালোভাবে মিলিয়ে নিন। গেম আইডির পরিবর্তে অন্য কিছু লিখলে ম্যাচ খেলতে দেওয়া হবে না।',
-            'স্কোয়াডের সব সদস্যের গেম আইডির লেভেল কমপক্ষে ৪০ হতে হবে। লেভেল ৪০-এর নিচে হলে ম্যাচ খেলতে দেওয়া হবে না।',
-            'Custom Room-এ জয়েন করার সময় স্কোয়াডের সবাইকে একসঙ্গে গ্রুপে নিয়ে জয়েন করতে হবে। আলাদা করে জয়েন করার কারণে অন্য দলের প্লেয়ার আপনার দলে ঢুকে গেলে কর্তৃপক্ষ দায়ী থাকবে না।',
-        ];
+        $items = is_array($raw)
+            ? $raw
+            : preg_split('/\r\n|\r|\n/', (string) $raw);
+
+        return array_values(array_filter(array_map(
+            static fn ($line) => trim((string) $line),
+            $items ?: []
+        ), static fn ($line) => $line !== ''));
+    }
+
+    public function getEffectiveRulesTitleAttribute(): string
+    {
+        $ownTitle = trim((string) ($this->rules_title ?? ''));
+        if ($ownTitle !== '') {
+            return $ownTitle;
+        }
+
+        $globalTitle = trim((string) (Setting::get('default_rules_title', '') ?? ''));
+        return $globalTitle !== '' ? $globalTitle : 'Match Rules';
+    }
+
+    public function getEffectiveTutorialVideoUrlAttribute(): ?string
+    {
+        $ownUrl = trim((string) ($this->tutorial_video_url ?? ''));
+        if ($ownUrl !== '') {
+            return $ownUrl;
+        }
+
+        $globalUrl = trim((string) (Setting::get('default_tutorial_video_url', '') ?? ''));
+        return $globalUrl !== '' ? $globalUrl : null;
+    }
+
+    public function getRulesListAttribute(): array
+    {
+        $ownLines = self::parseRulesLines($this->rules);
+        if (! empty($ownLines)) {
+            return $ownLines;
+        }
+
+        return self::parseRulesLines(Setting::get('default_match_rules'));
     }
 
     public function getPrizePoolListAttribute(): array

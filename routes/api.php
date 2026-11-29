@@ -30,8 +30,9 @@ Route::get('pictures', [BannerController::class, 'index']);
 Route::get('photo', [BannerController::class, 'index']);
 Route::post('photo', [BannerController::class, 'store']);
 
-// Notifications API
+// Notifications & Support API
 Route::get('notifications', [NotificationController::class, 'index']);
+Route::get('support', [SupportController::class, 'index']);
 
 // Categories API
 Route::get('categories', [CategoryController::class, 'index']);
@@ -48,10 +49,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('home', [HomeController::class, 'index']);
 
-    Route::get('categories/{id}/tournaments', [CategoryController::class, 'tournaments']);
-
-    Route::get('tournaments', [TournamentController::class, 'index']);
-    Route::get('tournaments/{id}', [TournamentController::class, 'show']);
     Route::post('tournaments/{id}/join', [TournamentController::class, 'join']);
 
     Route::get('wallet', [WalletController::class, 'index']);
@@ -62,7 +59,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('profile', [ProfileController::class, 'show']);
     Route::post('profile', [ProfileController::class, 'update']);
-    Route::get('support', [SupportController::class, 'index']);
 
     // Moderator Application & Status
     Route::post('moderator/apply', [ModeratorController::class, 'apply']);

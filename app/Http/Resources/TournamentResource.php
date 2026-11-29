@@ -10,15 +10,31 @@ class TournamentResource extends JsonResource
     public function toArray(Request $request): array
     {
         // registrations_count / is_joined come from Tournament::withUserState()
+        $userId = $request->user()?->id;
+        $isModeratorOrAdmin = $userId && (
+            (int) $this->moderator_id === (int) $userId
+            || (bool) $request->user()?->is_admin
+        );
         $filled = $this->registrations_count ?? $this->registrations()->count();
         $joined = (bool) ($this->is_joined ?? false);
+        $canSeeRoom = $joined || $isModeratorOrAdmin;
         $needed = max(0, $this->slots - $filled);
         $startsIn = $this->formatted_starts_in;
+
+        $myResult = null;
+        if ($userId && $this->relationLoaded('results')) {
+            $myResult = $this->results->firstWhere('user_id', $userId);
+        } elseif ($userId) {
+            $myResult = $this->results()->where('user_id', $userId)->first();
+        }
 
         return [
             'id' => $this->id,
             'match_number' => $this->match_number ?? ('No.' . (206500 + $this->id)),
             'title' => $this->title,
+            'image_url' => $this->image_url,
+            'banner_image_url' => $this->banner_image_url,
+            'tutorial_image_url' => $this->tutorial_image_url,
             'category_id' => $this->category_id,
             'category' => $this->category ? [
                 'id' => $this->category->id,
@@ -66,23 +82,37 @@ class TournamentResource extends JsonResource
             'total_prize_pool_label' => $this->prize . ' Taka',
             'prize_pool_distribution' => $this->prize_pool_list,
 
-            // Rules & Regulations & Tutorial Video (Image 5)
-            'rules_title' => $this->rules_title ?: 'SQUAD SCRIM MATCH RULES',
+            // Rules & Regulations & Tutorial Video (Dynamic from Tournament or Global Admin Settings)
+            'rules_title' => $this->effective_rules_title,
             'rules' => $this->rules_list,
-            'tutorial_video_url' => $this->tutorial_video_url,
+            'tutorial_video_url' => $this->effective_tutorial_video_url,
 
             // Join State
             'is_joined' => $joined,
             'can_join' => $this->status === 'active' && ! $joined && $filled < $this->slots,
 
-            // Room info is only revealed to players who joined the tournament.
-            'room_id' => $joined ? $this->room_id : null,
-            'room_password' => $joined ? $this->room_password : null,
+            // Room info is revealed to joined players and the assigned moderator/admin.
+            'room_id' => $canSeeRoom ? $this->room_id : null,
+            'room_password' => $canSeeRoom ? $this->room_password : null,
+
+            // Joined roster is exposed only to the assigned moderator or admin when loaded.
+            'joined_players' => $this->when(
+                $isModeratorOrAdmin && $this->relationLoaded('registrations'),
+                fn () => $this->registrations->map(fn ($reg) => [
+                    'user_id' => (int) $reg->user_id,
+                    'name' => $reg->user?->name ?? 'Player',
+                    'uid' => $reg->user?->uid,
+                    'joined_at' => $reg->created_at?->toIso8601String(),
+                ])->values()
+            ),
 
             // Result & proof (only filled once the match is completed or under review).
             'result_note' => $this->result_note,
             'admin_review_note' => $this->admin_review_note,
             'proof_image' => $this->proof_image_url,
+            'player_position' => $myResult?->position,
+            'player_kills' => $myResult?->kills,
+            'player_prize' => $myResult?->prize,
             'results' => ResultResource::collection($this->whenLoaded('results')),
         ];
     }

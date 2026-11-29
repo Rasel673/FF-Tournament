@@ -15,6 +15,9 @@ class SettingController extends Controller
         'support_email' => 'Support email',
         'min_deposit' => 'Minimum deposit (BDT)',
         'min_withdraw' => 'Minimum withdraw (BDT)',
+        'default_rules_title' => 'Default Match Rules Title',
+        'default_match_rules' => 'Default Match Rules (1 rule per line)',
+        'default_tutorial_video_url' => 'Default Tutorial Video URL',
         'onesignal_app_id' => 'OneSignal App ID',
         'onesignal_rest_api_key' => 'OneSignal REST API Key',
         'onesignal_channel_id' => 'OneSignal Android Channel ID',
@@ -34,6 +37,7 @@ class SettingController extends Controller
                 'default_moderator_commission' => '50',
                 'min_tournaments_for_moderator' => '5',
                 'otp_channel' => 'notification',
+                'default_rules_title' => 'MATCH RULES',
                 default => '',
             };
             $values[$key] = Setting::get($key, $default);
@@ -47,6 +51,9 @@ class SettingController extends Controller
         $request->validate([
             'min_deposit' => 'required|integer|min:1',
             'min_withdraw' => 'required|integer|min:1',
+            'default_rules_title' => 'nullable|string|max:120',
+            'default_match_rules' => 'nullable|string',
+            'default_tutorial_video_url' => 'nullable|url|max:255',
         ]);
 
         foreach (array_keys(self::FIELDS) as $key) {

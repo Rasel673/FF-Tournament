@@ -8,9 +8,17 @@
         @foreach ($fields as $key => $label)
             <div>
                 <label class="block text-sm font-semibold text-zinc-700 mb-1.5">{{ $label }}</label>
-                <input name="{{ $key }}" value="{{ old($key, $values[$key]) }}"
-                       @if (str_starts_with($key, 'min_')) type="number" min="1" required @endif
-                       class="w-full rounded-xl bg-white border border-zinc-300 px-3.5 py-2.5 text-zinc-900 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand placeholder-zinc-400">
+                @if ($key === 'default_match_rules')
+                    <textarea name="{{ $key }}" rows="5"
+                              placeholder="Enter one match rule per line..."
+                              class="w-full rounded-xl bg-white border border-zinc-300 px-3.5 py-2.5 text-zinc-900 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand placeholder-zinc-400">{{ old($key, $values[$key]) }}</textarea>
+                    <p class="mt-1 text-xs text-zinc-500">Shown on match details when a tournament does not override rules individually.</p>
+                @else
+                    <input name="{{ $key }}" value="{{ old($key, $values[$key]) }}"
+                           @if (str_starts_with($key, 'min_')) type="number" min="1" required
+                           @elseif (str_ends_with($key, '_url')) type="url" placeholder="https://..." @endif
+                           class="w-full rounded-xl bg-white border border-zinc-300 px-3.5 py-2.5 text-zinc-900 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-brand placeholder-zinc-400">
+                @endif
             </div>
         @endforeach
         <button class="rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold px-6 py-2.5 shadow-sm shadow-orange-500/20 transition-all">Save Settings</button>

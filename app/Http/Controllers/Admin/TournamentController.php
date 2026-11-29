@@ -71,6 +71,13 @@ class TournamentController extends Controller
             $data['moderator_commission'] = (int) ($user->moderator_commission_rate ?? \App\Models\Setting::get('default_moderator_commission', 50));
         }
 
+        if ($request->hasFile('image')) {
+            $data['image_path'] = $request->file('image')->store('tournaments', 'public');
+        }
+        if ($request->hasFile('banner_image')) {
+            $data['banner_image_path'] = $request->file('banner_image')->store('tournaments', 'public');
+        }
+
         Tournament::create($data);
 
         return redirect()->route('admin.tournaments.index')->with('success', 'Tournament created.');
@@ -99,8 +106,22 @@ class TournamentController extends Controller
 
         $oldRoomId = $tournament->room_id;
         $oldRoomPass = $tournament->room_password;
+        $data = $this->validated($request);
 
-        $tournament->update($this->validated($request));
+        if ($request->hasFile('image')) {
+            if ($tournament->image_path) {
+                Storage::disk('public')->delete($tournament->image_path);
+            }
+            $data['image_path'] = $request->file('image')->store('tournaments', 'public');
+        }
+        if ($request->hasFile('banner_image')) {
+            if ($tournament->banner_image_path) {
+                Storage::disk('public')->delete($tournament->banner_image_path);
+            }
+            $data['banner_image_path'] = $request->file('banner_image')->store('tournaments', 'public');
+        }
+
+        $tournament->update($data);
 
         // If Room details were newly entered or changed, notify players
         if (! empty($tournament->room_id) && ! empty($tournament->room_password)) {
@@ -392,6 +413,8 @@ class TournamentController extends Controller
             'tutorial_video_url' => 'nullable|url|max:255',
             'rules_title' => 'nullable|string|max:100',
             'rules' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:5120',
+            'banner_image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:5120',
         ]);
 
         $entryFee = (int) $data['entry_fee'];

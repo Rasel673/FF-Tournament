@@ -33,17 +33,31 @@ class Notification extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function getLargeImageUrlAttribute(): ?string
+    protected function resolveImageUrl(?string $path): ?string
     {
-        if (!$this->large_image) {
+        if (! $path) {
             return null;
         }
 
-        if (str_starts_with($this->large_image, 'http://') || str_starts_with($this->large_image, 'https://')) {
-            return $this->large_image;
+        if (filter_var($path, FILTER_VALIDATE_URL)) {
+            return $path;
         }
 
-        return asset('storage/' . $this->large_image);
+        $clean = ltrim($path, '/');
+        if (file_exists(public_path('uploads/' . $clean))) {
+            return asset('uploads/' . $clean);
+        }
+
+        if (file_exists(public_path('storage/' . $clean))) {
+            return asset('storage/' . $clean);
+        }
+
+        return null;
+    }
+
+    public function getLargeImageUrlAttribute(): ?string
+    {
+        return $this->resolveImageUrl($this->large_image);
     }
 
     public function setSmallImageAttribute($value): void
@@ -54,15 +68,8 @@ class Notification extends Model
     public function getSmallIconUrlAttribute(): ?string
     {
         $icon = $this->small_icon ?? $this->attributes['small_icon'] ?? null;
-        if (!$icon) {
-            return null;
-        }
 
-        if (str_starts_with($icon, 'http://') || str_starts_with($icon, 'https://')) {
-            return $icon;
-        }
-
-        return asset('storage/' . $icon);
+        return $this->resolveImageUrl($icon);
     }
 
     public function getSmallImageUrlAttribute(): ?string

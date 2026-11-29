@@ -20,6 +20,7 @@
     @endif
 
     <form method="POST" action="{{ $editing ? route('admin.tournaments.update', $tournament) : route('admin.tournaments.store') }}"
+          enctype="multipart/form-data"
           class="max-w-3xl rounded-2xl bg-white border border-zinc-200/80 shadow-sm p-6 sm:p-8 space-y-6">
         @csrf
         @if ($editing) @method('PUT') @endif
@@ -66,6 +67,14 @@
                             <option value="{{ $s }}" @selected(old('status', $tournament->status) === $s)>{{ ucfirst($s) }}</option>
                         @endforeach
                     </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-zinc-700 mb-1.5">Match Thumbnail / Portrait Image (Optional)</label>
+                    <input type="file" name="image" accept="image/*" class="{{ $input }} py-2">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-zinc-700 mb-1.5">Match Banner / Hero Image (Optional)</label>
+                    <input type="file" name="banner_image" accept="image/*" class="{{ $input }} py-2">
                 </div>
             </div>
         </div>
@@ -252,29 +261,40 @@
 
         <!-- Rules & Video Tutorial Section (As in App UI Image 5) -->
         <div>
-            <h3 class="text-sm font-bold text-zinc-900 border-b border-zinc-100 pb-2 mb-4">Rules & Regulations (App View)</h3>
+            @php
+                $globalRulesTitle = \App\Models\Setting::get('default_rules_title', 'SQUAD SCRIM MATCH RULES') ?: 'SQUAD SCRIM MATCH RULES';
+                $globalRulesText = \App\Models\Setting::get('default_match_rules', '');
+                $globalTutorialUrl = \App\Models\Setting::get('default_tutorial_video_url', '');
+            @endphp
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-2 mb-4">
+                <h3 class="text-sm font-bold text-zinc-900">Rules & Regulations (App View)</h3>
+                @if (auth()->user()?->is_admin)
+                    <a href="{{ route('admin.settings.edit') }}" class="text-xs font-semibold text-brand hover:underline">
+                        Edit Global Default Rules in Settings →
+                    </a>
+                @endif
+            </div>
             <div class="space-y-4">
                 <div>
-                    <label class="block text-sm font-semibold text-zinc-700 mb-1.5">Tutorial Video URL (Optional)</label>
-                    <input type="url" name="tutorial_video_url" value="{{ old('tutorial_video_url', $tournament->tutorial_video_url) }}" class="{{ $input }}" placeholder="https://www.youtube.com/watch?v=...">
-                    <p class="text-[11px] text-zinc-400 mt-1">App displays a "WATCH TUTORIAL VIDEO" button on the Join screen.</p>
+                    <label class="block text-sm font-semibold text-zinc-700 mb-1.5">Tutorial Video URL (Optional Override)</label>
+                    <input type="url" name="tutorial_video_url" value="{{ old('tutorial_video_url', $tournament->tutorial_video_url) }}" class="{{ $input }}" placeholder="{{ $globalTutorialUrl ?: 'https://www.youtube.com/watch?v=...' }}">
+                    <p class="text-[11px] text-zinc-400 mt-1">App displays a "WATCH TUTORIAL VIDEO" button on the Join screen. Leave blank to use the global URL from Settings.</p>
                 </div>
 
                 <div>
-                    <label class="block text-sm font-semibold text-zinc-700 mb-1.5">Rules Section Title</label>
-                    <input name="rules_title" value="{{ old('rules_title', $tournament->rules_title ?? 'SQUAD SCRIM MATCH RULES') }}" class="{{ $input }}" placeholder="SQUAD SCRIM MATCH RULES">
+                    <label class="block text-sm font-semibold text-zinc-700 mb-1.5">Rules Section Title (Optional Override)</label>
+                    <input name="rules_title" value="{{ old('rules_title', $tournament->rules_title) }}" class="{{ $input }}" placeholder="Inherit global: {{ $globalRulesTitle }}">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-semibold text-zinc-700 mb-1.5">Match Rules (1 rule per line)</label>
-                    @php
-                        $defaultRulesText = implode("\n", [
-                            'ম্যাচে জয়েন করার সময় আপনার গেম আইডি ভালোভাবে মিলিয়ে নিন। গেম আইডির পরিবর্তে অন্য কিছু লিখলে ম্যাচ খেলতে দেওয়া হবে না।',
-                            'স্কোয়াডের সব সদস্যের গেম আইডির লেভেল কমপক্ষে ৪০ হতে হবে। লেভেল ৪০-এর নিচে হলে ম্যাচ খেলতে দেওয়া হবে না।',
-                            'Custom Room-এ জয়েন করার সময় স্কোয়াডের সবাইকে একসঙ্গে গ্রুপে নিয়ে জয়েন করতে হবে। আলাদা করে জয়েন করার কারণে অন্য দলের প্লেয়ার আপনার দলে ঢুকে গেলে কর্তৃপক্ষ দায়ী থাকবে না।'
-                        ]);
-                    @endphp
-                    <textarea name="rules" rows="4" class="{{ $input }} font-sans">{{ old('rules', $tournament->rules ?: $defaultRulesText) }}</textarea>
+                    <label class="block text-sm font-semibold text-zinc-700 mb-1.5">Match Rules (1 rule per line, leave blank to use Admin Settings)</label>
+                    <textarea name="rules" rows="4" class="{{ $input }} font-sans" placeholder="Leave blank to inherit global rules from Admin Settings (1 rule per line)">{{ old('rules', $tournament->rules) }}</textarea>
+                    @if (!empty($globalRulesText))
+                        <div class="mt-2 rounded-xl bg-zinc-50 border border-zinc-200/80 p-3 text-[11px] text-zinc-600">
+                            <div class="font-semibold text-zinc-700 mb-1">Active Global Rules (Admin Settings):</div>
+                            <div class="whitespace-pre-line">{{ $globalRulesText }}</div>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

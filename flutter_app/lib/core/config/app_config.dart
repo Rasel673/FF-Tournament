@@ -3,21 +3,22 @@ import 'package:flutter/foundation.dart';
 enum Environment { dev, staging, prod }
 
 class AppConfig {
-  static Environment environment = Environment.dev;
+  // Set to prod for production build; change to dev/staging for local development
+  static Environment environment = Environment.prod;
 
   // Local development host notes:
   // - Web Browser / Desktop: http://localhost/ff-tournament/public/api
   // - Android Emulator: http://10.0.2.2/ff-tournament/public/api (routes to host machine)
   // - Physical Device: LAN IP (e.g., http://192.168.0.xxx/ff-tournament/public/api)
-  // - Production / Remote Server: https://yourdomain.com/api
+  // - Production / Remote Server: https://ff.firstbrandbuild.top/api
   static const String devEmulatorBaseUrl = 'http://10.0.2.2/ff-tournament/public/api';
   static const String devLocalhostBaseUrl = 'http://localhost/ff-tournament/public/api';
   static const String devLanBaseUrl = 'http://192.168.0.105/ff-tournament/public/api';
-  static const String prodBaseUrl = 'https://tournament.yourdomain.com/api';
+  static const String prodBaseUrl = 'https://ff.firstbrandbuild.top/api';
 
   static String get baseUrl {
     if (kIsWeb) {
-      return devLocalhostBaseUrl;
+      return prodBaseUrl;
     }
     switch (environment) {
       case Environment.dev:

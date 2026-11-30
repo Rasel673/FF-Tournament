@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'result_model.dart';
 
 class PrizeDistributionItem {
@@ -88,6 +89,9 @@ class TournamentModel {
   int get totalSlots => slots;
   int get joinedSlots => slotsFilled;
   int get perKillRate => perKill;
+  String? get localStartTimeLabel => startTime != null
+      ? DateFormat('dd MMM yyyy, hh:mm a').format(startTime!.toLocal())
+      : startTimeFormatted;
 
   TournamentModel({
     required this.id,

@@ -59,13 +59,13 @@ class ModeratorEarningsModel {
   final int walletBalance;
   final int withdrawableBalance;
   final int minWithdraw;
+  final int pendingPayout;
   final int totalCommissionEarned;
   final int completedTournamentsCount;
   final List<TransactionModel> recentCommissions;
 
   int get availableBalance => withdrawableBalance;
   int get totalEarned => totalCommissionEarned;
-  int get pendingPayout => 0;
   List<TransactionModel> get history => recentCommissions;
 
   ModeratorEarningsModel({
@@ -73,6 +73,7 @@ class ModeratorEarningsModel {
     required this.walletBalance,
     required this.withdrawableBalance,
     required this.minWithdraw,
+    required this.pendingPayout,
     required this.totalCommissionEarned,
     required this.completedTournamentsCount,
     required this.recentCommissions,
@@ -98,6 +99,7 @@ class ModeratorEarningsModel {
       walletBalance: wallBal,
       withdrawableBalance: withdrawBal < 0 ? 0 : withdrawBal,
       minWithdraw: (json['min_withdraw'] as num?)?.toInt() ?? 50,
+      pendingPayout: (json['pending_payout'] as num?)?.toInt() ?? 0,
       totalCommissionEarned: (json['total_commission_earned'] as num?)?.toInt() ?? 0,
       completedTournamentsCount: (json['completed_tournaments_count'] as num?)?.toInt() ?? 0,
       recentCommissions: list,

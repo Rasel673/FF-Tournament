@@ -183,11 +183,11 @@ class _ModeratorEarningsScreenState extends State<ModeratorEarningsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Total Lifetime Earned: ${Formatters.currency(earnings?.totalEarned ?? 0)}',
+                              'Lifetime: ${Formatters.currency(earnings?.totalEarned ?? 0)}',
                               style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
                             ),
                             Text(
-                              'Completed: ${earnings?.completedTournamentsCount ?? 0}',
+                              'Pending: ${Formatters.currency(earnings?.pendingPayout ?? 0)} • Done: ${earnings?.completedTournamentsCount ?? 0}',
                               style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                           ],
@@ -315,16 +315,34 @@ class _ModeratorEarningsScreenState extends State<ModeratorEarningsScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(h.title, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13)),
-                                  Text(h.createdAtLabel, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                                ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(h.title, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13)),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      h.isPending
+                                          ? '${h.localTimeLabel} • PENDING'
+                                          : (h.isRejected ? '${h.localTimeLabel} • REJECTED' : h.localTimeLabel),
+                                      style: TextStyle(
+                                        color: h.isPending ? AppColors.secondary : AppColors.textMuted,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              Text(h.amount,
-                                  style: const TextStyle(
-                                      fontFamily: 'Rajdhani', fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.gold)),
+                              const SizedBox(width: 8),
+                              Text(
+                                h.amount,
+                                style: TextStyle(
+                                  fontFamily: 'Rajdhani',
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                  color: h.isPositive ? AppColors.gold : const Color(0xFFF87171),
+                                ),
+                              ),
                             ],
                           ),
                         )),

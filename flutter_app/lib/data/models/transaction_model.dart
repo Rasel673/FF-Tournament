@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 class TransactionModel {
   final int id;
   final String type;
@@ -62,4 +64,7 @@ class TransactionModel {
   bool get isApproved => status == 'approved';
   bool get isPending => status == 'pending';
   bool get isRejected => status == 'rejected';
+  String get localTimeLabel => createdAt != null
+      ? DateFormat('dd MMM, hh:mm a').format(createdAt!.toLocal())
+      : createdAtLabel;
 }

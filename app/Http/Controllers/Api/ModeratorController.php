@@ -467,14 +467,20 @@ class ModeratorController extends Controller
             ->count();
 
         $recentCommissions = $user->transactions()
-            ->where('type', 'commission')
+            ->whereIn('type', ['commission', 'withdraw', 'moderator_withdraw'])
             ->with('tournament')
-            ->take(10)
+            ->latest()
+            ->take(15)
             ->get();
 
         $totalEarned = (int) $user->transactions()
             ->where('type', 'commission')
             ->where('status', 'approved')
+            ->sum('amount');
+
+        $pendingPayout = (int) $user->transactions()
+            ->whereIn('type', ['withdraw', 'moderator_withdraw'])
+            ->where('status', 'pending')
             ->sum('amount');
 
         $modBalance = (int) ($user->moderator_balance ?? 0);
@@ -489,6 +495,7 @@ class ModeratorController extends Controller
                 'wallet_balance' => $walletBalance,
                 'withdrawable_balance' => $withdrawableBalance,
                 'min_withdraw' => $minWithdraw,
+                'pending_payout' => $pendingPayout,
                 'total_commission_earned' => $totalEarned,
                 'completed_tournaments_count' => $completedTournaments,
                 'recent_commissions' => TransactionResource::collection($recentCommissions),

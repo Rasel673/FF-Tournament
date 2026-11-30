@@ -6,6 +6,7 @@ class UserModel {
   final String? avatar;
   final int balance;
   final String balanceFormatted;
+  final bool isAdmin;
   final bool isModerator;
   final int moderatorBalance;
   final int tournamentsPlayed;
@@ -14,7 +15,6 @@ class UserModel {
   final int notificationsCount;
 
   String? get gameUid => uid;
-  bool get isAdmin => isModerator;
 
   UserModel({
     required this.id,
@@ -24,6 +24,7 @@ class UserModel {
     this.avatar,
     required this.balance,
     required this.balanceFormatted,
+    this.isAdmin = false,
     required this.isModerator,
     required this.moderatorBalance,
     required this.tournamentsPlayed,
@@ -44,6 +45,7 @@ class UserModel {
       avatar: json['avatar']?.toString(),
       balance: toInt(json['balance']),
       balanceFormatted: json['balance_formatted']?.toString() ?? '${toInt(json['balance'])} BDT',
+      isAdmin: json['is_admin'] == true || json['is_admin'] == 1,
       isModerator: json['is_moderator'] == true || json['is_moderator'] == 1,
       moderatorBalance: toInt(json['moderator_balance']),
       tournamentsPlayed: toInt(json['tournaments_played']),
@@ -62,6 +64,7 @@ class UserModel {
       'avatar': avatar,
       'balance': balance,
       'balance_formatted': balanceFormatted,
+      'is_admin': isAdmin,
       'is_moderator': isModerator,
       'moderator_balance': moderatorBalance,
       'tournaments_played': tournamentsPlayed,
@@ -77,6 +80,7 @@ class UserModel {
     String? phone,
     String? avatar,
     int? balance,
+    bool? isAdmin,
     bool? isModerator,
     int? moderatorBalance,
   }) {
@@ -88,6 +92,7 @@ class UserModel {
       avatar: avatar ?? this.avatar,
       balance: balance ?? this.balance,
       balanceFormatted: balance != null ? '$balance BDT' : balanceFormatted,
+      isAdmin: isAdmin ?? this.isAdmin,
       isModerator: isModerator ?? this.isModerator,
       moderatorBalance: moderatorBalance ?? this.moderatorBalance,
       tournamentsPlayed: tournamentsPlayed,

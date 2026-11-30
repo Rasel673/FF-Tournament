@@ -22,6 +22,7 @@ class UserResource extends JsonResource
             'avatar' => $this->avatar_url,
             'balance' => $this->balance,
             'balance_formatted' => $this->balance . ' BDT',
+            'is_admin' => (bool) $this->is_admin,
             'is_moderator' => (bool) $this->is_moderator,
             'moderator_balance' => (int) ($this->moderator_balance ?? 0),
             'tournaments_played' => $this->tournaments_played_count,

@@ -302,7 +302,9 @@ class OneSignalService
 
             $errorMessage = null;
             if (!empty($body['errors'])) {
-                $errorMessage = is_array($body['errors']) ? implode(', ', $body['errors']) : (string) $body['errors'];
+                $errorMessage = is_array($body['errors'])
+                    ? json_encode($body['errors'], JSON_UNESCAPED_SLASHES)
+                    : (string) $body['errors'];
             } else {
                 $errorMessage = 'HTTP ' . $response->status() . ': ' . $response->body();
             }

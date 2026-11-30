@@ -54,7 +54,7 @@ const fs = require('fs');
   } finally {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
-    } catch (_) {}
+    } catch (_) { }
   }
 })();
 

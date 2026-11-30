@@ -140,8 +140,8 @@ class _MatchCardState extends State<MatchCard> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      t.startTimeFormatted != null
-                          ? '$matchId  •  ${t.startTimeFormatted}'
+                      t.localStartTimeLabel != null
+                          ? '$matchId  •  ${t.localStartTimeLabel}'
                           : matchId,
                       style: const TextStyle(
                         color: AppColors.darkTextSecondary,
@@ -332,8 +332,8 @@ class _MatchCardState extends State<MatchCard> {
                             const SizedBox(width: 5),
                             Flexible(
                               child: Text(
-                                t.startTimeFormatted != null && t.startTimeFormatted!.isNotEmpty
-                                    ? 'ENDED • ${t.startTimeFormatted}'
+                                t.localStartTimeLabel != null && t.localStartTimeLabel!.isNotEmpty
+                                    ? 'ENDED • ${t.localStartTimeLabel}'
                                     : 'MATCH ENDED',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
